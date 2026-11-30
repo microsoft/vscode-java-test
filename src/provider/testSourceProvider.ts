@@ -164,6 +164,11 @@ export async function resolveAdditionalTestSourcePaths(
             const matcher: minimatch.Minimatch = new minimatch.Minimatch(
                 isAbsolutePattern ? normalizedPattern : normalizedPattern.replace(/^\.\//, ''),
                 { nocase: process.platform === 'win32' });
+            if (matcher.negate) {
+                logAdditionalTestSourceMessage(
+                    `Ignoring negated additional test source pattern "${configuredPath}": negative patterns are not supported.`);
+                continue;
+            }
             if (!matcher.hasMagic()) {
                 const sourcePath: string | undefined = sourcePathByKey.get(getPathKey(resolvedPattern));
                 if (sourcePath) {

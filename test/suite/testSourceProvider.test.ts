@@ -75,6 +75,23 @@ suite('testSourceProvider', () => {
         }
     });
 
+    test('ignores negated patterns instead of selecting unrelated source roots', async () => {
+        const workspacePath: string = fse.mkdtempSync(path.join(os.tmpdir(), 'java-test-source-paths-'));
+        const sourceRoots: string[] = [
+            path.join(workspacePath, 'modules', 'app', 'src', 'main', 'java'),
+            path.join(workspacePath, 'modules', 'generated', 'src', 'main', 'java'),
+        ];
+
+        try {
+            const paths: string[] = await resolveAdditionalTestSourcePaths(
+                workspacePath, ['!modules/generated/**'], sourceRoots);
+
+            assert.deepStrictEqual(paths, []);
+        } finally {
+            fse.removeSync(workspacePath);
+        }
+    });
+
     test('matches absolute source-root patterns', async () => {
         const workspacePath: string = fse.mkdtempSync(path.join(os.tmpdir(), 'java-test-source-paths-'));
         const sourceRoot: string = path.join(workspacePath, 'modules', 'app', 'src', 'main', 'java');
