@@ -12,12 +12,16 @@
 package com.microsoft.java.test.plugin.util;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.lang.reflect.Field;
 import java.net.URI;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
 import org.eclipse.core.resources.IProject;
@@ -104,6 +108,47 @@ public class TestSearchUtilsTest extends AbstractProjectsManagerBasedTest {
                 Arrays.asList(nestedType.getHandleIdentifier()), new NullProgressMonitor());
         assertEquals("Child", nestedChildren.get(0).getLabel());
         assertEquals(JavaCore.ENABLED, javaProject.getOption(JavaCore.COMPILER_PB_ENABLE_PREVIEW_FEATURES, true));
+    }
+
+    @Test
+    public void testAdditionalSourcePathsDiscoveryAndNavigation() throws Exception {
+        final IProject project = importProjects("additional-source-paths").get(0);
+        final IJavaProject javaProject = JavaCore.create(project);
+        final String sourcePath = project.getFolder("src/main/java").getLocation().toOSString();
+
+        final List<JavaTestItem> defaultPackages = TestSearchUtils.findTestPackagesAndTypes(
+                Arrays.asList(javaProject.getHandleIdentifier()), new NullProgressMonitor());
+        assertTrue("Default test discovery should retain ordinary test-source tests",
+                containsTestItem(defaultPackages, "ExistingTest"));
+        assertFalse("Main-source tests should remain excluded by default in Maven projects",
+                containsTestItem(defaultPackages, "SampleTest"));
+
+        final List<JavaTestItem> packagesWithAdditionalSource = TestSearchUtils.findTestPackagesAndTypes(
+                Arrays.<Object>asList(javaProject.getHandleIdentifier(), Collections.singletonList(sourcePath)),
+                new NullProgressMonitor());
+        assertTrue("Additional-source discovery should retain ordinary test-source tests",
+                containsTestItem(packagesWithAdditionalSource, "ExistingTest"));
+        assertTrue("Additional-source discovery should include tests under the selected root",
+                containsTestItem(packagesWithAdditionalSource, "SampleTest"));
+
+        final String sourceUri = javaProject.findType("example.Sample").getResource().getLocationURI().toString();
+        final Object defaultNavigation = TestNavigationUtils.findTestOrTarget(
+                Arrays.asList(sourceUri, true), new NullProgressMonitor());
+        assertEquals(0, getNavigationItems(defaultNavigation).size());
+        final Object navigationWithAdditionalSource = TestNavigationUtils.findTestOrTarget(Arrays.<Object>asList(
+                sourceUri, true, Collections.singletonList(sourcePath)), new NullProgressMonitor());
+        assertEquals(1, getNavigationItems(navigationWithAdditionalSource).size());
+    }
+
+    private static Collection<?> getNavigationItems(Object navigationResult) throws Exception {
+        final Field itemsField = navigationResult.getClass().getField("items");
+        itemsField.setAccessible(true);
+        return (Collection<?>) itemsField.get(navigationResult);
+    }
+
+    private static boolean containsTestItem(List<JavaTestItem> items, String label) {
+        return items != null && items.stream().anyMatch(item -> label.equals(item.getLabel()) ||
+                containsTestItem(item.getChildren(), label));
     }
 
     @Test
