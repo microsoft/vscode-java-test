@@ -210,7 +210,7 @@ suite('testSourceProvider', () => {
 
             assert.deepStrictEqual(results, [[sourceRoot], [sourceRoot]]);
             sinon.assert.calledOnceWithExactly(commandStub,
-                JavaTestRunnerDelegateCommands.GET_SOURCE_PATH, [workspaceFolder.uri.toString()], firstCancellation.token);
+                JavaTestRunnerDelegateCommands.GET_SOURCE_PATH, [workspaceFolder.uri.toString()]);
         } finally {
             firstCancellation.dispose();
             secondCancellation.dispose();
@@ -220,7 +220,7 @@ suite('testSourceProvider', () => {
         }
     });
 
-    test('evicts a cancelled additional source-root lookup before retrying', async () => {
+    test('keeps a shared source-root lookup when one caller cancels', async () => {
         const workspacePath: string = fse.mkdtempSync(path.join(os.tmpdir(), 'java-test-source-paths-'));
         const sourceRoot: string = path.join(workspacePath, 'src', 'main', 'java');
         const workspaceFolder: WorkspaceFolder = {
@@ -244,12 +244,14 @@ suite('testSourceProvider', () => {
         try {
             const cancelledLookup: Promise<string[]> =
                 testSourceProvider.getAdditionalTestSourcePaths(workspaceFolder, cancellation.token);
+            const concurrentLookup: Promise<string[]> = testSourceProvider.getAdditionalTestSourcePaths(workspaceFolder);
             cancellation.cancel();
+            assert.deepStrictEqual(await cancelledLookup, []);
             completeFirstLookup!([{ testSourcePath: sourceRoot, isStrict: false }]);
 
-            assert.deepStrictEqual(await cancelledLookup, []);
-            assert.deepStrictEqual(await testSourceProvider.getAdditionalTestSourcePaths(workspaceFolder), [sourceRoot]);
-            assert.strictEqual(commandStub.callCount, 2);
+            assert.deepStrictEqual(await concurrentLookup, [sourceRoot]);
+            sinon.assert.calledOnceWithExactly(commandStub,
+                JavaTestRunnerDelegateCommands.GET_SOURCE_PATH, [workspaceFolder.uri.toString()]);
         } finally {
             cancellation.dispose();
             testSourceProvider.clear();

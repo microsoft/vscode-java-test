@@ -114,7 +114,7 @@ public class JUnitLaunchConfigurationDelegateTest extends AbstractProjectsManage
 
     @Test
     public void testBinaryMethodWithParametersLaunchesAgainstChildClass() throws Exception {
-        final IProject project = importProjects("preview-junit").get(0);
+        final IProject project = importProjects("inheritance-junit5").get(0);
         final IJavaProject javaProject = JavaCore.create(project);
         final IType assertions = javaProject.findType("org.junit.jupiter.api.Assertions");
         assertNotNull(assertions);
@@ -140,7 +140,7 @@ public class JUnitLaunchConfigurationDelegateTest extends AbstractProjectsManage
 
     @Test
     public void testGenericSourceMethodLaunchesWithErasedParameterType() throws Exception {
-        final IProject project = importProjects("preview-junit").get(0);
+        final IProject project = importProjects("inheritance-junit5").get(0);
         final IJavaProject javaProject = JavaCore.create(project);
         final IType parentType = javaProject.findType("example.GenericInheritanceBaseTest");
         assertNotNull(parentType);
@@ -166,7 +166,7 @@ public class JUnitLaunchConfigurationDelegateTest extends AbstractProjectsManage
 
     @Test
     public void testUnboundedGenericSourceMethodLaunchesWithObjectParameterType() throws Exception {
-        final IProject project = importProjects("preview-junit").get(0);
+        final IProject project = importProjects("inheritance-junit5").get(0);
         final IJavaProject javaProject = JavaCore.create(project);
         final IType parentType = javaProject.findType("example.UnboundedGenericInheritanceBaseTest");
         assertNotNull(parentType);

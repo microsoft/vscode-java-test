@@ -3,7 +3,7 @@
 
 import * as path from 'path';
 import * as minimatch from 'minimatch';
-import { CancellationToken, OutputChannel, RelativePattern, Uri, window, workspace, WorkspaceFolder } from 'vscode';
+import { CancellationToken, Disposable, OutputChannel, RelativePattern, Uri, window, workspace, WorkspaceFolder } from 'vscode';
 import { JavaTestRunnerDelegateCommands } from '../constants';
 import { executeJavaLanguageServerCommand } from '../utils/commandUtils';
 
@@ -43,7 +43,7 @@ class TestSourcePathProvider {
         const workspaceKey: string = workspaceFolder.uri.toString();
         let resolvedPaths: Promise<string[]> | undefined = this.additionalTestSourceMapping.get(workspaceKey);
         if (!resolvedPaths) {
-            resolvedPaths = getSourcePaths([workspaceFolder.uri.toString()], token).then((sourcePaths: ITestSourcePath[]) =>
+            resolvedPaths = getSourcePaths([workspaceFolder.uri.toString()]).then((sourcePaths: ITestSourcePath[]) =>
                 resolveAdditionalTestSourcePaths(workspaceFolder.uri.fsPath, configuredPaths,
                     sourcePaths.map((sourcePath: ITestSourcePath) => sourcePath.testSourcePath)));
             this.additionalTestSourceMapping.set(workspaceKey, resolvedPaths);
@@ -55,11 +55,8 @@ class TestSourcePathProvider {
         }
 
         try {
-            const paths: string[] = await resolvedPaths;
-            if (token?.isCancellationRequested) {
-                if (this.additionalTestSourceMapping.get(workspaceKey) === resolvedPaths) {
-                    this.additionalTestSourceMapping.delete(workspaceKey);
-                }
+            const paths: string[] | undefined = await awaitWithCancellation(resolvedPaths, token);
+            if (!paths) {
                 return [];
             }
             return paths;
@@ -221,13 +218,28 @@ async function getTestSourcePaths(uri: string[]): Promise<ITestSourcePath[]> {
         JavaTestRunnerDelegateCommands.GET_TEST_SOURCE_PATH, uri) || [];
 }
 
-async function getSourcePaths(uri: string[], token?: CancellationToken): Promise<ITestSourcePath[]> {
-    if (token) {
-        return await executeJavaLanguageServerCommand<ITestSourcePath[]>(
-            JavaTestRunnerDelegateCommands.GET_SOURCE_PATH, uri, token) || [];
-    }
+async function getSourcePaths(uri: string[]): Promise<ITestSourcePath[]> {
     return await executeJavaLanguageServerCommand<ITestSourcePath[]>(
         JavaTestRunnerDelegateCommands.GET_SOURCE_PATH, uri) || [];
+}
+
+function awaitWithCancellation<T>(promise: Promise<T>, token?: CancellationToken): Promise<T | undefined> {
+    if (!token) {
+        return promise;
+    }
+    if (token.isCancellationRequested) {
+        return Promise.resolve(undefined);
+    }
+
+    let cancellation: Disposable | undefined;
+    const cancellationPromise: Promise<undefined> = new Promise((resolve: (value: undefined) => void) => {
+        cancellation = token.onCancellationRequested(() => resolve(undefined));
+    });
+    if (token.isCancellationRequested) {
+        cancellation?.dispose();
+        return Promise.resolve(undefined);
+    }
+    return Promise.race([promise, cancellationPromise]).finally(() => cancellation?.dispose());
 }
 
 export interface ITestSourcePath {
