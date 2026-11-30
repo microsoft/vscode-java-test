@@ -82,11 +82,20 @@ public class TestSearchUtilsTest extends AbstractProjectsManagerBasedTest {
 
         final List<JavaTestItem> packages = TestSearchUtils.findTestPackagesAndTypes(
                 Arrays.asList(javaProject.getHandleIdentifier()), new NullProgressMonitor());
-        assertEquals(1, packages.size());
-        assertEquals(3, packages.get(0).getChildren().size());
-        assertTrue(packages.get(0).getChildren().stream().anyMatch(item -> "MiniTest".equals(item.getLabel())));
-        assertTrue(packages.get(0).getChildren().stream().anyMatch(item -> "SiblingTest".equals(item.getLabel())));
-        assertTrue(packages.get(0).getChildren().stream().anyMatch(item -> "NestedOnlyTest".equals(item.getLabel())));
+        final JavaTestItem examplePackage = packages.stream()
+                .filter(item -> "example".equals(item.getLabel()))
+                .findFirst().orElse(null);
+        assertNotNull(examplePackage);
+        assertEquals(11, examplePackage.getChildren().size());
+        assertTrue(examplePackage.getChildren().stream().anyMatch(item -> "MiniTest".equals(item.getLabel())));
+        assertTrue(examplePackage.getChildren().stream().anyMatch(item -> "SiblingTest".equals(item.getLabel())));
+        assertTrue(examplePackage.getChildren().stream().anyMatch(item -> "NestedOnlyTest".equals(item.getLabel())));
+        assertTrue(examplePackage.getChildren().stream()
+                .anyMatch(item -> "InheritanceChildTest".equals(item.getLabel())));
+        assertTrue(examplePackage.getChildren().stream()
+                .anyMatch(item -> "GenericInheritanceChildTest".equals(item.getLabel())));
+        assertTrue(examplePackage.getChildren().stream()
+                .anyMatch(item -> "UnboundedGenericInheritanceChildTest".equals(item.getLabel())));
 
         final List<JavaTestItem> methods = TestSearchUtils.findDirectTestChildrenForClass(
                 Arrays.asList(type.getHandleIdentifier()), new NullProgressMonitor());
@@ -144,7 +153,7 @@ public class TestSearchUtilsTest extends AbstractProjectsManagerBasedTest {
 
     @Test
     public void testDiscoverInheritedTestMethods() throws Exception {
-        final IProject project = importProjects("inheritance-junit5").get(0);
+        final IProject project = importProjects("preview-junit").get(0);
         final IJavaProject javaProject = JavaCore.create(project);
         final IType childType = javaProject.findType("example.InheritanceChildTest");
         assertNotNull(childType);
@@ -232,7 +241,7 @@ public class TestSearchUtilsTest extends AbstractProjectsManagerBasedTest {
 
     @Test
     public void testJUnit5UnannotatedOverrideSuppressesInheritedTest() throws Exception {
-        final IProject project = importProjects("inheritance-junit5").get(0);
+        final IProject project = importProjects("preview-junit").get(0);
         final IType childType = JavaCore.create(project).findType("example.InheritanceUnannotatedOverrideTest");
         assertNotNull(childType);
 
@@ -243,7 +252,7 @@ public class TestSearchUtilsTest extends AbstractProjectsManagerBasedTest {
 
     @Test
     public void testPackagePrivateTestMethodIsInheritedAcrossPackages() throws Exception {
-        final IProject project = importProjects("inheritance-junit5").get(0);
+        final IProject project = importProjects("preview-junit").get(0);
         final IType childType = JavaCore.create(project)
                 .findType("example.child.CrossPackageSameSignatureTest");
         assertNotNull(childType);
@@ -257,7 +266,7 @@ public class TestSearchUtilsTest extends AbstractProjectsManagerBasedTest {
 
     @Test
     public void testDiscoverGenericInheritedMethod() throws Exception {
-        final IProject project = importProjects("inheritance-junit5").get(0);
+        final IProject project = importProjects("preview-junit").get(0);
         final IType childType = JavaCore.create(project).findType("example.GenericInheritanceChildTest");
         assertNotNull(childType);
 
