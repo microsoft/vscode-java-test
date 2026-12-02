@@ -10,6 +10,7 @@ import { JUnitRunnerResultAnalyzer } from '../../src/runners/junitRunner/JUnitRu
 import { generateTestItem } from './utils';
 import { TestKind, TestLevel, IRunTestContext } from '../../src/java-test-runner.api';
 import { dataCache } from '../../src/controller/testItemDataCache';
+import * as controllerUtils from '../../src/controller/utils';
 
 // tslint:disable: only-arrow-functions
 // tslint:disable: no-object-literal-type-assertion
@@ -50,6 +51,83 @@ suite('JUnit Runner Analyzer Tests', () => {
 
         sinon.assert.calledWith(startedSpy, testItem);
         sinon.assert.calledWith(passedSpy, testItem, sinon.match.number);
+    });
+
+    // A JUnit 4 runner may run a method once per configuration and label each run, e.g. `shouldPass[config]`.
+    // When only that method runs, the runner reports no enclosing suite.
+    test("test JUnit 4 result of a single method run labeled by its runner", () => {
+        const testItem = generateTestItem(testController, 'junit@junit4.ConfiguredTest#shouldPass', TestKind.JUnit);
+        const invocation = testController.createTestItem('junit@junit4.ConfiguredTest#shouldPass[config]', 'shouldPass[config]');
+        testItem.children.add(invocation);
+        const testRunRequest = new TestRunRequest([testItem], []);
+        const testRun = testController.createTestRun(testRunRequest);
+        const passedSpy = sinon.spy(testRun, 'passed');
+        const testRunnerOutput = `%TESTC  1 v2
+%TSTTREE1,shouldPass[config](junit4.ConfiguredTest),false,1,false,-1,shouldPass[config](junit4.ConfiguredTest),,
+%TESTS  1,shouldPass[config](junit4.ConfiguredTest)
+%TESTE  1,shouldPass[config](junit4.ConfiguredTest)
+%RUNTIME15`;
+        const runnerContext: IRunTestContext = {
+            isDebug: false,
+            kind: TestKind.JUnit,
+            projectName: 'junit',
+            testItems: [testItem],
+            testRun: testRun,
+            workspaceFolder: workspace.workspaceFolders?.[0]!,
+        };
+
+        const analyzer = new JUnitRunnerResultAnalyzer(runnerContext);
+        const enlistStub = sinon.stub(analyzer, 'enlistDynamicMethodToTestMapping').returns(invocation);
+        analyzer.analyzeData(testRunnerOutput);
+
+        sinon.assert.calledWith(enlistStub, 'junit@junit4.ConfiguredTest#shouldPass[config]', testItem);
+        sinon.assert.calledWith(passedSpy, invocation, sinon.match.number);
+    });
+
+    // Output of the `Parameterized` runner for a run of one method: each labeled run sits in its own suite.
+    test("test JUnit 4 labeled runs inside suites stay in their suites", () => {
+        const classItem = testController.createTestItem('junit@junit4.ParameterizedTest', 'ParameterizedTest');
+        dataCache.set(classItem, { jdtHandler: '', fullName: 'junit4.ParameterizedTest', projectName: 'junit', testLevel: TestLevel.Class, testKind: TestKind.JUnit });
+        const testItem = generateTestItem(testController, 'junit@junit4.ParameterizedTest#testSquare', TestKind.JUnit);
+        testController.items.add(classItem);
+        classItem.children.add(testItem);
+        const testRunRequest = new TestRunRequest([testItem], []);
+        const testRun = testController.createTestRun(testRunRequest);
+        const passedSpy = sinon.spy(testRun, 'passed');
+        const testRunnerOutput = `%TESTC  1 v2
+%TSTTREE1,junit4.ParameterizedTest,true,1,false,-1,junit4.ParameterizedTest,,
+%TSTTREE2,[0],true,1,false,-1,[0],,
+%TSTTREE3,testSquare[0](junit4.ParameterizedTest),false,1,false,-1,testSquare[0](junit4.ParameterizedTest),,
+%TESTS  3,testSquare[0](junit4.ParameterizedTest)
+%TESTE  3,testSquare[0](junit4.ParameterizedTest)
+%RUNTIME10`;
+        const runnerContext: IRunTestContext = {
+            isDebug: false,
+            kind: TestKind.JUnit,
+            projectName: 'junit',
+            testItems: [testItem],
+            testRun: testRun,
+            workspaceFolder: workspace.workspaceFolders?.[0]!,
+        };
+        const createStub = sinon.stub(controllerUtils, 'createTestItem').callsFake((metaInfo, parent) => {
+            const item = testController.createTestItem(metaInfo.id, metaInfo.label);
+            parent?.children.add(item);
+            return item;
+        });
+
+        try {
+            const analyzer = new JUnitRunnerResultAnalyzer(runnerContext);
+            const enlistStub = sinon.stub(analyzer, 'enlistDynamicMethodToTestMapping');
+            analyzer.analyzeData(testRunnerOutput);
+
+            sinon.assert.notCalled(enlistStub);
+            const suite = classItem.children.get('junit@[0]');
+            const invocation = suite?.children.get('junit@junit4.ParameterizedTest#testSquare[0]');
+            assert.ok(invocation, 'the labeled run is placed in its suite');
+            sinon.assert.calledWith(passedSpy, invocation, sinon.match.number);
+        } finally {
+            createStub.restore();
+        }
     });
 
     test("test JUnit 4 failed result", () => {

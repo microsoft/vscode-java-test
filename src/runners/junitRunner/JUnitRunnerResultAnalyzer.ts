@@ -414,6 +414,10 @@ export class JUnitRunnerResultAnalyzer extends RunnerResultAnalyzer {
                     }
                 }
 
+                if (!testItem) {
+                    testItem = this.enlistLabeledMethodRunToTestMapping(testId, displayName);
+                }
+
                 if (isSuite && testCount > 0) {
                     this.incompleteTestSuite.push({
                         testId,
@@ -468,6 +472,29 @@ export class JUnitRunnerResultAnalyzer extends RunnerResultAnalyzer {
             // We will just create a string padded with the character "a" to provide easy sorting.
             sortText: ''.padStart(parent.children.size + 1, 'a')
         });
+    }
+
+    /**
+     * JUnit 4 runners may append a label to the method name of each run, like `test[0]` for `Parameterized` or
+     * `test[config]` for runners that run a method once per configuration. When no enclosing suite places such a
+     * run, it is an invocation of the triggered method; without this, its result would be dropped.
+     */
+    private enlistLabeledMethodRunToTestMapping(testId: string, displayName: string): TestItem | undefined {
+        if (this.testContext.kind !== TestKind.JUnit) {
+            return undefined;
+        }
+        const methodSeparator: number = testId.indexOf('#');
+        // a Java method name never contains '[', so the label starts at the first one after the '#'
+        const labelStart: number = methodSeparator < 0 ? -1 : testId.indexOf('[', methodSeparator);
+        if (labelStart < 0) {
+            return undefined;
+        }
+        const method: TestItem | undefined = this.triggeredTestsMapping.get(testId.substring(0, labelStart));
+        const methodData: ITestItemData | undefined = method ? dataCache.get(method) : undefined;
+        if (!method || methodData?.testLevel !== TestLevel.Method) {
+            return undefined;
+        }
+        return this.enlistDynamicMethodToTestMapping(testId, method, methodData, displayName, undefined);
     }
 
     private async tryAppendMessage(item: TestItem, testMessage: TestMessage, testState: TestResultState): Promise<void> {
