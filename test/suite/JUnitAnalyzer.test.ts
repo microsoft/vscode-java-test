@@ -664,4 +664,84 @@ org.opentest4j.TestAbortedException: aborted
         sinon.assert.calledOnceWithExactly(skippedSpy, suiteItem);
     });
 
+    test("records result when one JUnit 4 method runs and runner labels its name", () => {
+        const testItem = generateTestItem(testController, 'junit@junit4.ConfiguredTest#shouldPass', TestKind.JUnit);
+        const testRun = testController.createTestRun(new TestRunRequest([testItem], []));
+        const enqueuedSpy = sinon.spy(testRun, 'enqueued');
+        const startedSpy = sinon.spy(testRun, 'started');
+        const passedSpy = sinon.spy(testRun, 'passed');
+        const testRunnerOutput = `%TESTC  1 v2
+%TSTTREE1,shouldPass[config](junit4.ConfiguredTest),false,1,false,-1,shouldPass[config](junit4.ConfiguredTest),,
+%TESTS  1,shouldPass[config](junit4.ConfiguredTest)
+%TESTE  1,shouldPass[config](junit4.ConfiguredTest)
+%RUNTIME15`;
+        const runnerContext: IRunTestContext = {
+            isDebug: false,
+            kind: TestKind.JUnit,
+            projectName: 'junit',
+            testItems: [testItem],
+            testRun,
+            workspaceFolder: workspace.workspaceFolders?.[0]!,
+        };
+
+        const analyzer = new JUnitRunnerResultAnalyzer(runnerContext);
+        const invocationItem = generateTestItem(testController, 'junit@junit4.ConfiguredTest#shouldPass[config]', TestKind.JUnit);
+        const stub = sinon.stub(analyzer, 'enlistDynamicMethodToTestMapping').returns(invocationItem);
+
+        analyzer.analyzeData(testRunnerOutput);
+
+        sinon.assert.calledOnceWithExactly(
+            stub,
+            'junit@junit4.ConfiguredTest#shouldPass[config]',
+            testItem,
+            dataCache.get(testItem)!,
+            'shouldPass[config](junit4.ConfiguredTest)',
+            undefined,
+        );
+        sinon.assert.calledWith(enqueuedSpy, invocationItem);
+        sinon.assert.calledWith(startedSpy, invocationItem);
+        sinon.assert.calledWith(passedSpy, invocationItem, sinon.match.number);
+    });
+
+    test("records multiple labeled invocations when one JUnit 4 method runs", () => {
+        const testItem = generateTestItem(testController, 'junit@junit4.ConfiguredTest#shouldPass', TestKind.JUnit);
+        const testRun = testController.createTestRun(new TestRunRequest([testItem], []));
+        const passedSpy = sinon.spy(testRun, 'passed');
+        const failedSpy = sinon.spy(testRun, 'failed');
+        const testRunnerOutput = `%TESTC  2 v2
+%TSTTREE1,shouldPass[a](junit4.ConfiguredTest),false,1,false,-1,shouldPass[a](junit4.ConfiguredTest),,
+%TSTTREE2,shouldPass[b](junit4.ConfiguredTest),false,1,false,-1,shouldPass[b](junit4.ConfiguredTest),,
+%TESTS  1,shouldPass[a](junit4.ConfiguredTest)
+%TESTE  1,shouldPass[a](junit4.ConfiguredTest)
+%TESTS  2,shouldPass[b](junit4.ConfiguredTest)
+%FAILED 2,shouldPass[b](junit4.ConfiguredTest)
+%TRACES 
+java.lang.AssertionError
+at junit4.ConfiguredTest.shouldPass(ConfiguredTest.java:10)
+%TRACEE 
+%TESTE  2,shouldPass[b](junit4.ConfiguredTest)
+%RUNTIME20`;
+        const runnerContext: IRunTestContext = {
+            isDebug: false,
+            kind: TestKind.JUnit,
+            projectName: 'junit',
+            testItems: [testItem],
+            testRun,
+            workspaceFolder: workspace.workspaceFolders?.[0]!,
+        };
+
+        const analyzer = new JUnitRunnerResultAnalyzer(runnerContext);
+        const itemA = generateTestItem(testController, 'junit@junit4.ConfiguredTest#shouldPass[a]', TestKind.JUnit);
+        const itemB = generateTestItem(testController, 'junit@junit4.ConfiguredTest#shouldPass[b]', TestKind.JUnit);
+        const stub = sinon.stub(analyzer, 'enlistDynamicMethodToTestMapping');
+        stub.onFirstCall().returns(itemA);
+        stub.onSecondCall().returns(itemB);
+
+        analyzer.analyzeData(testRunnerOutput);
+
+        sinon.assert.calledTwice(stub);
+        sinon.assert.calledWith(passedSpy, itemA, sinon.match.number);
+        sinon.assert.calledWith(failedSpy, itemB, sinon.match.any, sinon.match.number);
+    });
+
 });

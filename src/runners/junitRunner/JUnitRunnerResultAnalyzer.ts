@@ -412,6 +412,14 @@ export class JUnitRunnerResultAnalyzer extends RunnerResultAnalyzer {
                         };
                         testItem = createTestItem(itemData, parentSuite.testItem);
                     }
+                } else if (!testItem && !isSuite && this.testContext.kind === TestKind.JUnit) {
+                    const parent: TestItem | undefined = this.findTriggeredMethodParent(testId);
+                    if (parent) {
+                        const parentData: ITestItemData | undefined = dataCache.get(parent);
+                        if (parentData?.testLevel === TestLevel.Method) {
+                            testItem = this.enlistDynamicMethodToTestMapping(testId, parent, parentData, displayName, uniqueId);
+                        }
+                    }
                 }
 
                 if (isSuite && testCount > 0) {
@@ -448,6 +456,23 @@ export class JUnitRunnerResultAnalyzer extends RunnerResultAnalyzer {
                 this.testContext.testRun.enqueued(testItem);
             }
         }
+    }
+
+    private findTriggeredMethodParent(testId: string): TestItem | undefined {
+        const hashIndex: number = testId.indexOf('#');
+        if (hashIndex > -1) {
+            const bracketIndex: number = testId.indexOf('[', hashIndex);
+            if (bracketIndex > -1) {
+                const candidate: TestItem | undefined = this.triggeredTestsMapping.get(testId.substring(0, bracketIndex));
+                if (candidate && dataCache.get(candidate)?.testLevel === TestLevel.Method) {
+                    return candidate;
+                }
+            }
+        }
+        if (this.testContext.testItems.length === 1 && dataCache.get(this.testContext.testItems[0])?.testLevel === TestLevel.Method) {
+            return this.testContext.testItems[0];
+        }
+        return undefined;
     }
 
     // Leaving this public so that it can be mocked when testing.
