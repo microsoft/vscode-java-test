@@ -44,6 +44,10 @@ The [Test Runner for Java](https://marketplace.visualstudio.com/items?itemName=v
 
 ## Features
 
+### Run Tests Declared on Changed Lines
+
+In a saved Java test file, use **Java: Run Tests Declared on Changed Lines** to run methods whose discovered declaration starts on a line added or modified since HEAD. This uses the built-in Git extension. Body-only changes and changes to application code do not select a test. An empty selection runs nothing.
+
 ### Run/Debug Test Cases
 <p align="center">
   <img src="https://raw.githubusercontent.com/Microsoft/vscode-java-test/main/demo/editor-decoration.png" alt="Run/Debug Test Cases"/>
