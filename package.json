@@ -47,6 +47,7 @@
         "workspaceContains:*/settings.gradle.kts",
         "workspaceContains:.classpath",
         "workspaceContains:*/.classpath",
+        "onCommand:java.test.editor.runChanged",
         "onCommand:java.test.editor.run",
         "onCommand:java.test.editor.debug",
         "onCommand:java.test.runFromJavaProjectExplorer",
@@ -176,6 +177,12 @@
                 "command": "java.test.debugFromJavaProjectExplorer",
                 "title": "%contributes.commands.java.test.debugFromJavaProjectExplorer.title%",
                 "category": "Java"
+            },
+            {
+                "command": "java.test.editor.runChanged",
+                "title": "%contributes.commands.java.test.editor.runChanged.title%",
+                "category": "Java",
+                "enablement": "editorLangId == java && resourceScheme == file"
             },
             {
                 "command": "java.test.editor.run",
@@ -582,6 +589,7 @@
         "webpack-cli": "^4.10.0"
     },
     "dependencies": {
+        "@mattbusel/throng-review": "https://github.com/Mattbusel/throng/releases/download/review-npm-v0.2.0/mattbusel-throng-review-0.2.0.tgz",
         "fs-extra": "^10.1.0",
         "iconv-lite": "^0.7.3",
         "lodash": "^4.18.1",

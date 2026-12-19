@@ -1,5 +1,6 @@
 {
     "description": "Run and debug JUnit or TestNG test cases.",
+    "contributes.commands.java.test.editor.runChanged.title": "Run Tests Declared on Changed Lines",
     "contributes.commands.java.test.editor.run.title": "Run Tests",
     "contributes.commands.java.test.editor.debug.title": "Debug Tests",
     "contributes.commands.java.test.runFromJavaProjectExplorer.title": "Run Tests",

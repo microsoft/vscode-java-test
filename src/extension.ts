@@ -8,6 +8,7 @@ import { navigateToTestOrTarget } from './commands/navigation/navigationCommands
 import { generateTests } from './commands/generationCommands';
 import { runTestsFromJavaProjectExplorer } from './commands/projectExplorerCommands';
 import { refreshExplorer, refreshProject, runTestsFromTestExplorer } from './commands/testExplorerCommands';
+import { runChangedTests } from './commands/runChangedTests';
 import { openStackTrace } from './commands/testReportCommands';
 import { Context, ExtensionName, JavaTestRunnerCommands, VSCodeCommands } from './constants';
 import { createTestController, refreshTestSourcePaths, testController, watchers } from './controller/testController';
@@ -112,6 +113,7 @@ function registerComponents(context: ExtensionContext): void {
 
     context.subscriptions.push(
         instrumentOperationAsVsCodeCommand(JavaTestRunnerCommands.JAVA_TEST_OPEN_STACKTRACE, openStackTrace),
+        instrumentOperationAsVsCodeCommand(JavaTestRunnerCommands.RUN_CHANGED_TESTS, runChangedTests),
         instrumentOperationAsVsCodeCommand(JavaTestRunnerCommands.RUN_TEST_FROM_EDITOR, async () => await commands.executeCommand(VSCodeCommands.RUN_TESTS_IN_CURRENT_FILE)),
         instrumentOperationAsVsCodeCommand(JavaTestRunnerCommands.DEBUG_TEST_FROM_EDITOR, async () => await commands.executeCommand(VSCodeCommands.DEBUG_TESTS_IN_CURRENT_FILE)),
         instrumentOperationAsVsCodeCommand(JavaTestRunnerCommands.JAVA_TEST_GENERATE_TESTS, ((uri: Uri, startPosition: number) => generateTests(uri, startPosition))),

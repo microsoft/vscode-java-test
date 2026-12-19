@@ -21,6 +21,7 @@ export namespace JavaTestRunnerDelegateCommands {
 }
 
 export namespace JavaTestRunnerCommands {
+    export const RUN_CHANGED_TESTS: string = 'java.test.editor.runChanged';
     export const RUN_TEST_FROM_EDITOR: string = 'java.test.editor.run';
     export const DEBUG_TEST_FROM_EDITOR: string = 'java.test.editor.debug';
     export const RUN_TEST_FROM_JAVA_PROJECT_EXPLORER: string = 'java.test.runFromJavaProjectExplorer';
