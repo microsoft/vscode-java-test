@@ -519,6 +519,40 @@ org.opentest4j.AssertionFailedError: expected: <1> but was: <2>
         sinon.assert.calledWith(passedSpy, dummy);
     });
 
+    test("reports JUnit 5 invocations with primitive and multidimensional object array parameters", () => {
+        const sum = generateTestItem(testController, 'junit@ArrayTest#sum(double[])', TestKind.JUnit5);
+        const objects = generateTestItem(testController, 'junit@ArrayTest#objects(String[][], int)', TestKind.JUnit5);
+        const sumInvocation = testController.createTestItem('[engine:junit-jupiter]/[class:ArrayTest]/[test-template:sum(%5BD)]/[test-template-invocation:#1]', '[1]');
+        const objectsInvocation = testController.createTestItem('[engine:junit-jupiter]/[class:ArrayTest]/[test-template:objects(%5B%5BLjava.lang.String;, int)]/[test-template-invocation:#1]', '[1]');
+        sum.children.add(sumInvocation);
+        objects.children.add(objectsInvocation);
+        const testRun = testController.createTestRun(new TestRunRequest([sum, objects], []));
+        const passedSpy = sinon.spy(testRun, 'passed');
+        const analyzer = new JUnitRunnerResultAnalyzer({
+            isDebug: false,
+            kind: TestKind.JUnit5,
+            projectName: 'junit',
+            testItems: [sum, objects],
+            testRun,
+            workspaceFolder: workspace.workspaceFolders?.[0]!,
+        });
+
+        analyzer.analyzeData(`%TESTC  0 v2
+%TSTTREE2,ArrayTest,true,2,false,1,ArrayTest,,[engine:junit-jupiter]/[class:ArrayTest]
+%TSTTREE3,objects(ArrayTest),true,0,false,2,objects(String[][]\\, int),[[Ljava.lang.String;\\, int,[engine:junit-jupiter]/[class:ArrayTest]/[test-template:objects(%5B%5BLjava.lang.String;\\, int)]
+%TSTTREE4,sum(ArrayTest),true,0,false,2,sum(double[]),[D,[engine:junit-jupiter]/[class:ArrayTest]/[test-template:sum(%5BD)]
+%TSTTREE5,objects(ArrayTest),false,1,true,3,[1] [[hi]]\\, 1,[[Ljava.lang.String;\\, int,[engine:junit-jupiter]/[class:ArrayTest]/[test-template:objects(%5B%5BLjava.lang.String;\\, int)]/[test-template-invocation:#1]
+%TESTS  5,objects(ArrayTest)
+%TESTE  5,objects(ArrayTest)
+%TSTTREE6,sum(ArrayTest),false,1,true,4,[1] [1.0\\, 2.0],[D,[engine:junit-jupiter]/[class:ArrayTest]/[test-template:sum(%5BD)]/[test-template-invocation:#1]
+%TESTS  6,sum(ArrayTest)
+%TESTE  6,sum(ArrayTest)
+%RUNTIME135`);
+
+        sinon.assert.calledWith(passedSpy, sumInvocation, sinon.match.number);
+        sinon.assert.calledWith(passedSpy, objectsInvocation, sinon.match.number);
+    });
+
     test("can handle normal test method with multiple arguments", () => {
         const testItem = generateTestItem(testController, 'junit@junit5.VertxTest#test(Vertx, VertxTestContext)', TestKind.JUnit5, new Range(10, 0, 16, 0));
         const testRunRequest = new TestRunRequest([testItem], []);

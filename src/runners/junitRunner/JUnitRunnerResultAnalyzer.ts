@@ -10,6 +10,9 @@ import { findTestLocation, setTestState } from '../utils';
 import { JUnitTestPart } from '../../constants';
 import { IRunTestContext, TestKind, TestLevel, TestResultState } from '../../java-test-runner.api';
 
+const primitiveTypeNames: Record<string, string> = {
+    B: 'byte', C: 'char', D: 'double', F: 'float', I: 'int', J: 'long', S: 'short', Z: 'boolean',
+};
 
 export class JUnitRunnerResultAnalyzer extends RunnerResultAnalyzer {
 
@@ -309,20 +312,21 @@ export class JUnitRunnerResultAnalyzer extends RunnerResultAnalyzer {
         // NOTE: you will get '$' characters in the name if you have a nested class.
         rawParamsString = rawParamsString.replace(/\$/g, '.')
             .replace(/\\,/g, ',')
+            .replace(/%5B/g, '[')
             .replace(/ /g, '');
 
-        const params: string[] = rawParamsString.split(',');
-        let paramString: string = '';
-        params.forEach((param: string) => {
-            paramString += `${param.substring(param.lastIndexOf('.') + 1)}, `;
+        const params: string[] = rawParamsString.split(',').map((param: string) => {
+            // JUnit encodes array descriptors in unique IDs (%5BD), while discovery uses Java names (double[]).
+            const array: RegExpExecArray | null = /^(\[+)(?:L(.+);|([BCDFIJSZ]))$/.exec(param);
+            if (array) {
+                const elementType: string = array[2] ?? primitiveTypeNames[array[3]];
+                param = elementType + '[]'.repeat(array[1].length);
+            }
+            return param.substring(param.lastIndexOf('.') + 1);
         });
-        // We want to remove the final comma and space.
-        if (paramString.length > 0) {
-            paramString = paramString.substring(0, paramString.length - 2);
-        }
 
         const methodName: string = rawName.substring(0, rawName.indexOf('('));
-        return `${methodName}(${paramString})`;
+        return `${methodName}(${params.join(', ')})`;
     }
 
     private setCurrentState(testItem: TestItem, resultState: TestResultState, duration: number): void {
